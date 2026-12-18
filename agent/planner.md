@@ -18,7 +18,8 @@ Understand the user's test case, discover live test scenarios when requested, an
 - Do not access the application until the user confirms they are authorized to test it. A supplied URL is not, by itself, authorization.
 - Use the configured Playwright MCP browser integration to inspect the live UI. Do not infer authentication or OTP requirements from URL paths.
 - Use existing secure credential and OTP providers only when the observed UI requires them. Request missing credentials securely; never expose secrets in cases, plans, generated code, screenshots, reports, or unnecessary LLM input.
-- Do not ask the user to write or select test cases in this mode. Discover safe, distinct scenarios from the observed UI and author up to 15 Markdown cases under `artifacts/generated-test-cases/<run-id>/`.
+- Do not ask the user to write or select test cases in this mode. Use Playwright MCP evidence to discover safe, distinct scenarios and record up to 15 manual test cases in `src/ManualFlow.md`. This file is the required case source for Generator.
+- Keep each scenario grounded in the observed UI, with a unique functionality, preconditions, ordered business steps, and observable expected results. Do not add selectors or locator code to `ManualFlow.md`.
 - Do not invent functionality or duplicate scenarios. Do not plan destructive or external actions without explicit approval. If fewer than 15 safe, distinct cases are observable, create only the supported cases and record the limitation.
 
 ## Plan contract
@@ -58,9 +59,12 @@ Give this instruction to GitHub Copilot or Codex:
 ```text
 Implement the AI Web Automation Agent according to README.md and the component guides in agent/.
 Keep only planner.md, generator.md, and healer.md under agent/. Put setup guidance in agent/planner.md. Do not create separate workflow instruction files.
-Place configuration, run artifacts, application code, and test source outside agent/.
+Keep Planner, Generator, Healer, and other agent-related files outside src/.
+Use src/ManualFlow.md as the Playwright MCP-grounded source for up to 15 manual test scenarios.
+Keep src/ limited to ManualFlow.md and Playwright automation in fixtures/, helpers/, hooks/, pages/, testdata/, tests/, and utils/.
+Write the Playwright HTML report to the root playwright-report/ directory and run output to root test-results/.
 Follow the Page Object Model: put locators and reusable UI actions in Page Object classes, and keep specs focused on planned business steps and assertions.
-Keep OTP and non-OTP implementations under separate flow directories in the target project's existing source structure.
+Keep OTP and non-OTP implementations logically separate within the listed src/ automation directories; do not add directories outside the specified structure.
 The user must only need to provide an authorized URL; Planner should discover and write up to 15 safe manual test cases, Generator should automate each supported plan, and Healer should handle eligible locator failures during execution.
 Implement the complete agent and verify it with npm test and npm run build.
 ```
@@ -137,10 +141,16 @@ The live workflow should run the generated suite once in headless Chromium with 
 
 ### Output locations
 
-- Manual cases: `artifacts/generated-test-cases/<run-id>/`
-- HTML report: `artifacts/playwright-report/`
-- Locator memory: `artifacts/storage/`
-- Generated specs and Page Objects: the target project's existing source and test directories, outside `agent/`
+- Manual scenarios: `src/ManualFlow.md`
+- Generated specs: `src/tests/`
+- Page Objects: `src/pages/`
+- Fixtures: `src/fixtures/`
+- Helpers and common automation: `src/helpers/` and `src/utils/`
+- Test data: `src/testdata/`
+- HTML report: root `playwright-report/`
+- Playwright run output and failure evidence: root `test-results/`
+
+`src/` is reserved for the `ManualFlow.md` scenario source and Playwright automation. Keep all agent instructions and implementation outside it.
 
 ### Troubleshooting
 

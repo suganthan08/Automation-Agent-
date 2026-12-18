@@ -31,10 +31,10 @@ When given a failure from the offline generation mode, inspect only supplied fai
 - Never change application behavior, the Planner's plan, business intent, or assertions.
 - Never store secrets, OTP values, runtime browser references, or sensitive page snapshots.
 - During a live evaluation, make no manual source edits; automated locator repair must remain limited to the active locator and its validated persistence.
-
+- Keep any Playwright locator or Page Object updates within the relevant `src/pages/`, `src/utils/`, or `src/tests/` automation files. Do not place Healer logic or agent instructions under `src/`.
 - Require clear evidence that a replacement is stable rather than treating an incidental match or positional fallback as a fix.
 - Log the original locator, replacement locator, failure classification, evidence inspected, retry outcome, and final healed status.
-- If healing is unsuccessful, preserve the failed test state and attach actionable failure details to the Playwright report.
+- If healing is unsuccessful, preserve the failed test state and attach actionable failure details to the root `playwright-report/`; retain run evidence in root `test-results/`.
 - Report the failure type, evidence inspected, candidate and validation, locator change, retry result, and whether healing is succeeded, failed, or blocked. Include the actual validation command/result when available; do not claim unrun validation.
 
 Use this result format:
