@@ -82,39 +82,37 @@ The Planner, Generator, and Healer guides contain the full offline and live requ
 
 ## 2. Framework Model and Project Structure
 
-The user supplies an authorized application URL. The agent explores the live UI, authors 15 distinct manual test cases, saves them under `artifacts/generated-test-cases/<run-id>/`, and generates matching Playwright tests. The user does not need to prepare or select a test case. Only the Planner, Generator, and Healer role guides live under `agent/`; run artifacts, configuration, framework code, Page Objects, and tests live outside it.
+The user supplies an authorized application URL. The agent uses Playwright MCP to explore the live UI, records up to 15 evidence-based scenarios in `src/ManualFlow.md`, and uses those scenarios as the basis for matching Playwright tests. The user does not need to prepare or select test cases. The `agent/` folder contains role guidance only; `src/` contains only Playwright automation and its scenario source.
 
 ```text
 project/
-├── .GitHub/
+├── agent/                     # Planner, Generator, and Healer guidance only
+├── .github/
 ├── node_modules/
 ├── playwright-report/
 ├── screenshots/
 ├── setup/
 │   └── auth/
 ├── src/
-│   ├── api/
-│   ├── components/
-│   ├── config/
-│   ├── constants/
+│   ├── ManualFlow.md          # MCP-observed scenarios used to generate tests
 │   ├── fixtures/
-│   ├── helpers/
+│   ├── helpers/               # Automation helpers and test data helpers
 │   ├── hooks/
 │   ├── pages/
 │   ├── testdata/
 │   ├── tests/
 │   └── utils/
 └── test-results/
-    ├── tests/                # Framework-level tests
-    ├── reports/              # Report creation and redaction helpers
-    └── flows/                # OTP/non-OTP flow code, following existing project conventions
 ```
 
 The separation is:
 
 ```text
-artifacts/generated-test-cases/ = WHAT the agent discovers and tests
-project's existing source tree = HOW to automate the test
+agent/                 = agent role guidance; not automation source
+src/ManualFlow.md      = WHAT the agent discovers and tests
+src/{pages,fixtures,helpers,hooks,testdata,tests,utils} = HOW tests are automated
+playwright-report/     = HTML test report
+test-results/          = Playwright run output and failure evidence
 ```  
 
 The test-case-to-automation flow is:
@@ -122,31 +120,31 @@ The test-case-to-automation flow is:
 ```text
 User supplies authorized URL
       ▼
-Inspect live application and discover functionality
+Inspect live application with Playwright MCP
       ▼
-artifacts/generated-test-cases/<run-id>/
-      │ agent writes 15 manual Markdown test cases
+src/ManualFlow.md
+      │ Planner records up to 15 supported manual scenarios
       ▼
-target project's existing source tree
+src/
 ├── Page Object classes: locators and reusable UI actions
-├── fixtures/data: shared setup and test data
-└── test/spec directories: business steps and assertions
+├── fixtures and testdata: shared setup and data
+└── tests: business steps and assertions
       │
       ▼
-Generated suite runs once in headless Chromium (15 cases, retries disabled)
+Generated suite runs once in headless Chromium (up to 15 supported cases, retries disabled)
       │
       ▼
-artifacts/playwright-report/ (HTML report)
+playwright-report/ (HTML report)
 ```
 
-The target project's established report module contains framework code that prepares and sanitizes report data. The actual Playwright HTML report is written to `artifacts/playwright-report/`.
+Keep all automation code and `ManualFlow.md` within the listed `src/` automation directories. Do not put Planner, Generator, Healer, or other agent implementation files under `src/`. Store the generated HTML report in root `playwright-report/` and Playwright run output in root `test-results/`.
 
 The framework must route generated tests to the correct flow after inspecting the runtime page:
 
-- the project's existing non-OTP flow directory for public, already-authenticated, or login flows that do not request OTP;
-- the project's existing OTP flow directory for a flow that actually presents an OTP challenge.
+- the relevant `src/pages/`, `src/fixtures/`, and `src/tests/` files for public, already-authenticated, or non-OTP flows;
+- OTP-specific automation in the same listed directories, keeping its implementation separate from non-OTP flows.
 
-Do not choose the OTP flow from URL patterns alone. Detect OTP from the live UI. The two flow folders must remain separate, but follow the same Playwright TypeScript, Page Object Model, and fixture standards.
+Do not choose the OTP flow from URL patterns alone. Detect OTP from the live UI. Keep OTP and non-OTP implementations logically separate without adding directories outside the specified structure.
 
 ### Page Object Model and fixtures
 
@@ -154,9 +152,9 @@ Do not choose the OTP flow from URL patterns alone. Detect OTP from the live UI.
 - Match the demonstrated class-based pattern: Page Object classes initialize their locators from the Playwright `Page` and expose reusable async methods; specs create/use those objects to perform the scenario in business order.
 - Keep locators out of specs and avoid embedding test data there. Use existing fixtures, configuration, or test-data modules, and keep scenario assertions in the spec according to project conventions.
 - Reuse existing test data, fixtures, and configuration instead of hardcoding selectors or test values in specs.
-- Never create framework, Page Object, or test source under `agent/`. Use existing target-project source directories; if they cannot be identified, stop and ask rather than inventing a parallel structure.
+- Never create framework, Page Object, or test source under `agent/`. Keep Playwright automation files within the listed `src/` directories.
 - Use typed Playwright fixtures to create and provide the page objects to tests.
-- Keep flow-specific page objects and fixtures under their respective `otp/` and `non-otp/` folders.
+- Keep OTP and non-OTP Page Objects, fixtures, and tests logically separate within the listed `src/pages/`, `src/fixtures/`, and `src/tests/` directories; do not add directories outside the specified structure.
 - Share genuinely common pages and fixture setup under the project's established shared directories; do not duplicate common behavior between flows.
 - Do not add frame or iframe helpers unless inspection confirms the target application actually uses frames.
 
@@ -164,10 +162,10 @@ Do not choose the OTP flow from URL patterns alone. Detect OTP from the live UI.
 
 - Use Playwright with TypeScript.
 - Run Chromium only, in headless mode.
-- Generate 15 distinct manual cases from observed, accessible functionality, then generate one matching automated test per case.
-- Run the generated 15-test suite in one headless Chromium invocation with retries disabled; do not make redundant suite-wide reruns.
+- Generate up to 15 distinct manual cases from observed, accessible functionality, then generate one matching automated test per supported case.
+- Run the generated suite for all supported scenarios in one headless Chromium invocation with retries disabled; do not make redundant suite-wide reruns.
 - Do not fabricate coverage: if the site exposes fewer than 15 safe, distinct functional scenarios, generate and report only the supported cases and explain the limitation.
-- Generate the Playwright HTML report automatically after that run. Configure Playwright's HTML reporter with `open: 'never'`, and save the report under `artifacts/playwright-report/`.
+- Generate the Playwright HTML report automatically after that run. Configure Playwright's HTML reporter with `open: 'never'`, and save the report under root `playwright-report/`.
 - Run all generated specs for the current URL and detected flow; do not require a pre-existing test-case repository or user-selected case.
 - Use semantic, unique, visible, enabled locators. Prefer test IDs when present, then role/name, labels, placeholders, and stable attributes. Avoid positional selectors and XPath unless evidence shows no reliable alternative.
 
@@ -210,11 +208,10 @@ Responsibilities:
 - **Healer:** uses fresh evidence to validate and repair a locator, then retries only the failed action once; see [`healer.md`](./agent/healer.md).
 - **Report:** Playwright's HTML reporter records the one headless Chromium suite run.
 
-Generated tests should be placed in the selected flow's existing spec directory, for example:
+Generated tests should be placed in `src/tests/` and use the appropriate existing flow fixtures and Page Objects:
 
 ```text
-<project-test-root>/flows/non-otp/tests/generated-homepage-smoke.spec.ts
-<project-test-root>/flows/otp/tests/generated-secure-account.spec.ts
+src/tests/generated-homepage-smoke.spec.ts
 ```
 
 ### Install and run
@@ -229,12 +226,12 @@ Copy-Item .env.example .env
 npm start
 ```
 
-At the prompt, enter the authorized URL. The URL must come from the user at runtime; it must not be a source-code constant or a required fixed `.env` value. No test case needs to be supplied: the agent inspects the authenticated UI, writes 15 evidence-based manual cases into `generated-test-cases/<run-id>/` when the site supports 15 safe, distinct scenarios, creates matching specs under the detected flow, runs the generated suite once in headless Chromium, and writes the HTML report automatically.
+At the prompt, enter the authorized URL. The URL must come from the user at runtime; it must not be a source-code constant or a required fixed `.env` value. No test case needs to be supplied: the agent inspects the authenticated UI with Playwright MCP, records up to 15 supported scenarios in `src/ManualFlow.md`, creates matching specs under `src/tests/`, runs the generated suite once in headless Chromium, and writes the HTML report automatically.
 
 Open the report after execution:
 
 ```powershell
-npx playwright show-report artifacts/playwright-report
+npx playwright show-report playwright-report
 ```
 
 The sample homepage smoke test checks a public homepage's main heading, service section, service names, contact section, and address. The URL is provided at runtime and must not be embedded in agent source or generated tests.
@@ -255,22 +252,27 @@ OPENAI_API_KEY=your-key
 
 Without a key, the agent uses its limited deterministic planner for numbered/quoted test steps. Do not commit `.env`.
 
-Each generated spec must use the flow-specific fixture and page objects rather than duplicating raw browser setup. The execution command must run the generated suite once; Playwright retries must be zero.
+Each generated spec must use fixtures and Page Objects rather than duplicating raw browser setup. The execution command must run the generated suite once; Playwright retries must be zero. Keep the report in `playwright-report/` and run output in `test-results/`.
 
 ## 3. Automatically Generated Manual Test Cases
 
 The user supplies only the authorized application URL. The agent explores the reachable application and authors 15 manual test cases based on observed functionality; the user does not need to provide or select test cases.
 
-Save generated cases as Markdown under a run-specific folder so a later run does not overwrite previous output:
+Record the current run's supported manual scenarios in `src/ManualFlow.md`. Planner must use Playwright MCP to observe the application and ground every scenario in that evidence. Generator must use this file as the source for its automated tests:
 
 ```text
-artifacts/generated-test-cases/<run-id>/
-├── TC-01-<feature>.md
-├── TC-02-<feature>.md
-└── ... through TC-15 when 15 safe scenarios are observable
+src/
+├── ManualFlow.md
+├── fixtures/
+├── helpers/
+├── hooks/
+├── pages/
+├── testdata/
+├── tests/
+└── utils/
 ```
 
-Each case must document a unique feature or behavior, preconditions, ordered business steps, and observable expected results. Cases must be grounded in the live UI and must not invent hidden features or expected outcomes. Keep this output separate from framework source code. Existing user-authored test cases may be supplied to Planner in offline mode, but are not required for URL-driven runs.
+`ManualFlow.md` must contain one section per supported functionality, with a unique title, preconditions, ordered business steps, expected results, and enough MCP-observed evidence to ground the scenario. It must not contain selectors, locator code, or invented behavior. Keep agent instructions and implementation outside `src/`; `src/` contains only the scenario source and Playwright automation code.
 
 Fifteen is the target and required minimum when the application exposes at least 15 distinct, safe, testable scenarios. If the reachable site does not provide enough functionality, authentication, or safe test data, do not pad with duplicates or risky actions; report how many valid cases were produced and why the target could not be met.
 
@@ -683,7 +685,7 @@ At `/start`, ask for the authorized application URL. After receiving it, the age
 - launch Chromium and inspect the live application;
 - discover functional areas and safe user workflows;
 - write 15 distinct manual Markdown cases grounded in observed behavior;
-- save the cases to `artifacts/generated-test-cases/<run-id>/`;
+- use Playwright MCP evidence to save supported scenarios to `src/ManualFlow.md`;
 - generate one corresponding Playwright spec for every written case;
 - run the generated suite once and produce an HTML report.
 
@@ -1222,6 +1224,9 @@ The documentation is complete and future implementation is ready when the agent 
 - run the generated suite once per URL, with Playwright retries disabled;
 - generate the Playwright HTML report automatically after execution;
 - avoid iframe support unless the selected application requires it.
+- keep the HTML report in root `playwright-report/` and run output in root `test-results/`;
+- keep `src/` limited to `ManualFlow.md` and the listed Playwright automation directories;
+- keep Planner, Generator, Healer, and all other agent-related files outside `src/`.
 
 ## 38. Final Workflow
 
